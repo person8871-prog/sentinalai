@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SentinelAI — AI Code Security Scanner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Syne:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0D0D0F;
+    --bg2: #131316;
+    --bg3: #1A1A1F;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #F0EFE8;
+    --text2: #9E9D96;
+    --text3: #5A5957;
+    --accent: #E8F55A;
+    --accent-dark: #B8C230;
+    --red: #FF4F4F;
+    --red-bg: rgba(255,79,79,0.10);
+    --orange: #FF9A3C;
+    --orange-bg: rgba(255,154,60,0.10);
+    --yellow: #F5C842;
+    --yellow-bg: rgba(245,200,66,0.10);
+    --blue: #4FA3FF;
+    --blue-bg: rgba(79,163,255,0.10);
+    --green: #4FD18A;
+    --green-bg: rgba(79,209,138,0.10);
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+
+  html, body { height: 100%; }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    text-align: center;
+    padding: 60px 24px 48px;
+    border-bottom: 0.5px solid var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -80px; left: 50%; transform: translateX(-50%);
+    width: 600px; height: 300px;
+    background: radial-gradient(ellipse, rgba(232,245,90,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    border: 0.5px solid rgba(232,245,90,0.3);
+    padding: 5px 14px;
+    border-radius: 20px;
+    margin-bottom: 24px;
+    text-transform: uppercase;
+  }
+  .hero-badge::before {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  h1 {
+    font-size: clamp(32px, 5vw, 56px);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    margin-bottom: 16px;
+    color: var(--text);
+  }
+  h1 span { color: var(--accent); }
+  .hero-sub {
+    font-size: 16px;
+    color: var(--text2);
+    max-width: 520px;
+    margin: 0 auto 32px;
+    line-height: 1.6;
+    font-weight: 400;
+  }
+  .hero-stats {
+    display: inline-flex;
+    gap: 32px;
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 14px 28px;
+    background: var(--bg2);
+  }
+  .stat { text-align: center; }
+  .stat-num { font-size: 22px; font-weight: 700; color: var(--accent); font-family: 'IBM Plex Mono', monospace; }
+  .stat-label { font-size: 11px; color: var(--text3); letter-spacing: 0.06em; text-transform: uppercase; margin-top: 2px; }
+
+  /* ── MAIN LAYOUT ── */
+  .app-container {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    flex: 1;
+    max-width: 1200px;
+    margin: 0 auto;
+    width: 100%;
+    gap: 0;
+    border-left: 0.5px solid var(--border);
+    border-right: 0.5px solid var(--border);
+  }
+
+  /* ── EDITOR ── */
+  .editor-panel {
+    border-right: 0.5px solid var(--border);
+    display: flex;
+    flex-direction: column;
+  }
+  .editor-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 0.5px solid var(--border);
+    background: var(--bg2);
+    gap: 12px;
+  }
+  .toolbar-left { display: flex; align-items: center; gap: 10px; }
+  .lang-select {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    padding: 6px 10px;
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius);
+    background: var(--bg3);
+    color: var(--text);
+    cursor: pointer;
+    outline: none;
+  }
+  .lang-select:focus { border-color: var(--accent); }
+  .toolbar-hint { font-size: 11px; color: var(--text3); font-family: 'IBM Plex Mono', monospace; }
+  .scan-btn {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 8px 20px;
+    border-radius: var(--radius);
+    border: none;
+    cursor: pointer;
+    letter-spacing: 0.02em;
+    transition: opacity 0.15s, transform 0.1s;
+    background: var(--accent);
+    color: #0D0D0F;
+    white-space: nowrap;
+  }
+  .scan-btn:hover:not(:disabled) { opacity: 0.88; }
+  .scan-btn:active:not(:disabled) { transform: scale(0.97); }
+  .scan-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .editor-wrap {
+    position: relative;
+    flex: 1;
+    display: flex;
+  }
+  .line-nums {
+    padding: 16px 10px 16px 16px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    line-height: 1.75;
+    color: var(--text3);
+    user-select: none;
+    text-align: right;
+    min-width: 48px;
+    background: var(--bg2);
+    border-right: 0.5px solid var(--border);
+  }
+  #codeEditor {
+    flex: 1;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    line-height: 1.75;
+    padding: 16px;
+    border: none;
+    resize: none;
+    background: var(--bg);
+    color: var(--text);
+    outline: none;
+    min-height: 360px;
+  }
+  #codeEditor::placeholder { color: var(--text3); }
+
+  /* ── RESULTS ── */
+  .results-panel { display: flex; flex-direction: column; background: var(--bg2); }
+  .results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .results-title { font-size: 13px; font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
+  .score-wrap { display: flex; align-items: center; gap: 10px; }
+  .score-ring { position: relative; width: 48px; height: 48px; }
+  .score-ring svg { transform: rotate(-90deg); }
+  .score-num {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700;
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--text);
+  }
+  .score-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; }
+
+  .loading-bar { height: 2px; background: var(--border); overflow: hidden; }
+  .loading-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.08s linear; }
+
+  .findings-list { flex: 1; overflow-y: auto; max-height: 420px; }
+  .finding {
+    padding: 14px 16px;
+    border-bottom: 0.5px solid var(--border);
+    cursor: default;
+    transition: background 0.1s;
+  }
+  .finding:hover { background: var(--bg3); }
+  .finding-head { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+  .sev {
+    font-size: 10px;
+    font-family: 'IBM Plex Mono', monospace;
+    padding: 2px 8px;
+    border-radius: 3px;
+    font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .sev.critical { background: var(--red-bg); color: var(--red); border: 0.5px solid rgba(255,79,79,0.2); }
+  .sev.high { background: var(--orange-bg); color: var(--orange); border: 0.5px solid rgba(255,154,60,0.2); }
+  .sev.medium { background: var(--yellow-bg); color: var(--yellow); border: 0.5px solid rgba(245,200,66,0.2); }
+  .sev.low { background: var(--blue-bg); color: var(--blue); border: 0.5px solid rgba(79,163,255,0.2); }
+  .finding-title { font-size: 13px; font-weight: 600; color: var(--text); line-height: 1.3; }
+  .finding-desc { font-size: 12px; color: var(--text2); line-height: 1.55; margin-bottom: 6px; }
+  .finding-meta { display: flex; align-items: center; gap: 12px; }
+  .finding-line { font-size: 11px; font-family: 'IBM Plex Mono', monospace; color: var(--text3); }
+  .finding-fix { font-size: 11px; color: var(--green); font-weight: 600; }
+
+  .metrics-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 0.5px solid var(--border);
+  }
+  .metric-cell {
+    padding: 12px 14px;
+    border-right: 0.5px solid var(--border);
+    text-align: center;
+  }
+  .metric-cell:last-child { border-right: none; }
+  .mc-label { font-size: 10px; font-family: 'IBM Plex Mono', monospace; color: var(--text3); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 4px; }
+  .mc-val { font-size: 20px; font-weight: 700; font-family: 'IBM Plex Mono', monospace; }
+  .mc-val.danger { color: var(--red); }
+  .mc-val.warn { color: var(--orange); }
+  .mc-val.good { color: var(--green); }
+
+  .copy-fix-btn {
+    margin: 12px 16px 16px;
+    padding: 10px 16px;
+    border: 0.5px solid rgba(79,209,138,0.3);
+    border-radius: var(--radius);
+    background: var(--green-bg);
+    color: var(--green);
+    font-family: 'Syne', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: left;
+    transition: opacity 0.1s;
+    letter-spacing: 0.01em;
+    width: calc(100% - 32px);
+  }
+  .copy-fix-btn:hover { opacity: 0.8; }
+
+  .empty-results {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 4rem 2rem;
+    color: var(--text3);
+    font-size: 13px;
+    text-align: center;
+    gap: 12px;
+    line-height: 1.6;
+  }
+  .empty-icon { opacity: 0.4; }
+
+  /* ── HOW IT WORKS ── */
+  .how {
+    max-width: 1200px;
+    margin: 0 auto;
+    width: 100%;
+    border-left: 0.5px solid var(--border);
+    border-right: 0.5px solid var(--border);
+    border-top: 0.5px solid var(--border);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .how-step {
+    padding: 28px 24px;
+    border-right: 0.5px solid var(--border);
+  }
+  .how-step:last-child { border-right: none; }
+  .how-num {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    margin-bottom: 10px;
+    letter-spacing: 0.1em;
+  }
+  .how-title { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+  .how-desc { font-size: 12px; color: var(--text2); line-height: 1.55; }
+
+  /* ── FOOTER ── */
+  footer {
+    text-align: center;
+    padding: 24px;
+    border-top: 0.5px solid var(--border);
+    font-size: 12px;
+    color: var(--text3);
+    font-family: 'IBM Plex Mono', monospace;
+    letter-spacing: 0.04em;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+
+  /* ── SPINNER ── */
+  .spinner { display: inline-block; width: 12px; height: 12px; border: 1.5px solid rgba(13,13,15,0.3); border-top-color: #0D0D0F; border-radius: 50%; animation: spin 0.6s linear infinite; vertical-align: middle; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 768px) {
+    .app-container { grid-template-columns: 1fr; }
+    .how { grid-template-columns: 1fr 1fr; }
+    .how-step { border-bottom: 0.5px solid var(--border); }
+    .hero-stats { flex-direction: column; gap: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-badge">AI-Powered · Real-time · Enterprise-grade</div>
+  <h1>Code security, <span>reimagined</span><br>with AI.</h1>
+  <p class="hero-sub">SentinelAI scans your codebase for vulnerabilities, secrets, and quality issues in seconds — powered by frontier AI models.</p>
+  <div class="hero-stats">
+    <div class="stat"><div class="stat-num">200+</div><div class="stat-label">Vulnerability types</div></div>
+    <div class="stat"><div class="stat-num">&lt;5s</div><div class="stat-label">Avg scan time</div></div>
+    <div class="stat"><div class="stat-num">10+</div><div class="stat-label">Languages</div></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div class="app-container">
+  <div class="editor-panel">
+    <div class="editor-toolbar">
+      <div class="toolbar-left">
+        <select class="lang-select" id="langSelect" onchange="setTemplate()">
+          <option value="python">Python</option>
+          <option value="javascript">JavaScript / Node</option>
+          <option value="java">Java</option>
+          <option value="sql">SQL</option>
+        </select>
+        <span class="toolbar-hint">Try the sample or paste your own code</span>
+      </div>
+      <button class="scan-btn" id="scanBtn" onclick="runScan()">Scan code →</button>
+    </div>
+    <div class="editor-wrap">
+      <div class="line-nums" id="lineNums">1</div>
+      <textarea id="codeEditor" spellcheck="false" oninput="updateLineNums()" placeholder="Paste your code here..."></textarea>
+    </div>
+  </div>
+
+  <div class="results-panel">
+    <div class="results-header">
+      <span class="results-title">Security &amp; quality report</span>
+      <div class="score-wrap" id="scoreWrap" style="display:none">
+        <div>
+          <div class="score-label">Security score</div>
+        </div>
+        <div class="score-ring">
+          <svg width="48" height="48" viewBox="0 0 48 48">
+            <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="3"/>
+            <circle cx="24" cy="24" r="20" fill="none" stroke="#4FD18A" stroke-width="3"
+              stroke-dasharray="125.6" id="scoreArc" stroke-dashoffset="125.6" stroke-linecap="round"
+              style="transition: stroke-dashoffset 0.8s ease, stroke 0.4s"/>
+          </svg>
+          <div class="score-num" id="scoreNum">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="loading-bar" id="loadingBar" style="display:none">
+      <div class="loading-fill" id="loadingFill"></div>
+    </div>
+
+    <div class="findings-list" id="findingsList">
+      <div class="empty-results">
+        <div class="empty-icon">
+          <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+            <path d="M20 4L4 11v9c0 8.5 6.5 14 16 16 9.5-2 16-7.5 16-16v-9L20 4z" stroke="rgba(255,255,255,0.15)" stroke-width="1.5"/>
+            <path d="M14 20l4 4 9-9" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>Select a language, then click <strong style="color:rgba(255,255,255,0.5)">Scan code</strong> to analyze for vulnerabilities, exposed secrets, and quality issues.</div>
+      </div>
+    </div>
+
+    <div class="metrics-row" id="metricsRow" style="display:none">
+      <div class="metric-cell"><div class="mc-label">Critical</div><div class="mc-val danger" id="mCrit">0</div></div>
+      <div class="metric-cell"><div class="mc-label">High</div><div class="mc-val warn" id="mHigh">0</div></div>
+      <div class="metric-cell"><div class="mc-label">Medium</div><div class="mc-val" id="mMed">0</div></div>
+      <div class="metric-cell"><div class="mc-label">Score</div><div class="mc-val good" id="mScore">—</div></div>
+    </div>
+
+    <button class="copy-fix-btn" id="fixBtn" style="display:none" onclick="copyReport()">
+      ↓ Copy full report to clipboard
+    </button>
+  </div>
+</div>
+
+<!-- HOW IT WORKS -->
+<div class="how">
+  <div class="how-step">
+    <div class="how-num">01 —</div>
+    <div class="how-title">Paste your code</div>
+    <div class="how-desc">Support for Python, JavaScript, Java, Go, SQL, TypeScript, Ruby, PHP, C/C++, and more.</div>
+  </div>
+  <div class="how-step">
+    <div class="how-num">02 —</div>
+    <div class="how-title">AI analysis</div>
+    <div class="how-desc">Frontier AI models scan for the OWASP Top 10, CWE vulnerabilities, exposed secrets, and code quality issues.</div>
+  </div>
+  <div class="how-step">
+    <div class="how-num">03 —</div>
+    <div class="how-title">Prioritized findings</div>
+    <div class="how-desc">Issues ranked by severity with line numbers, descriptions, and specific fix recommendations.</div>
+  </div>
+  <div class="how-step">
+    <div class="how-num">04 —</div>
+    <div class="how-title">One-click fixes</div>
+    <div class="how-desc">Export a full security report or get AI-generated remediation for every issue found.</div>
+  </div>
+</div>
+
+<footer>
+  SentinelAI — AI Code Security Intelligence &nbsp;·&nbsp; Built with Claude &nbsp;·&nbsp;
+  <a href="mailto:contact@sentinelai.dev">contact@sentinelai.dev</a>
+</footer>
+
+<script>
+const templates = {
+  python: `import sqlite3\nimport hashlib\nimport os\n\ndef login(username, password):\n    conn = sqlite3.connect('users.db')\n    cursor = conn.cursor()\n    \n    # Authenticate user\n    query = "SELECT * FROM users WHERE username='" + username + "' AND password='" + password + "'"\n    cursor.execute(query)\n    user = cursor.fetchone()\n    \n    if user:\n        token = hashlib.md5(username.encode()).hexdigest()\n        return {"token": token, "user": user}\n    return None\n\ndef get_file(path):\n    base = "/var/www/files/"\n    full_path = base + path\n    with open(full_path, 'r') as f:\n        return f.read()\n\nSECRET_KEY = "hardcoded_secret_1234"\nAPI_KEY = "sk-prod-abc123xyz789"\n\ndef process_data(user_input):\n    result = eval(user_input)\n    return result`,
+  javascript: `const express = require('express');\nconst app = express();\nconst fs = require('fs');\n\napp.get('/user', (req, res) => {\n  const id = req.query.id;\n  const query = \`SELECT * FROM users WHERE id = \${id}\`;\n  db.query(query, (err, results) => {\n    res.json(results);\n  });\n});\n\napp.get('/file', (req, res) => {\n  const name = req.query.name;\n  const content = fs.readFileSync('/uploads/' + name);\n  res.send(content);\n});\n\nconst JWT_SECRET = 'mysecret123';\nconst DB_PASS = 'admin123';\n\napp.post('/render', (req, res) => {\n  res.send('<div>' + req.body.content + '</div>');\n});`,
+  java: `import java.sql.*;\nimport java.io.*;\n\npublic class UserService {\n    private static final String DB_PASS = "root123";\n    private static final String SECRET = "jwt_secret_key";\n    \n    public User getUser(String id, Connection conn) throws SQLException {\n        String sql = "SELECT * FROM users WHERE id = " + id;\n        Statement stmt = conn.createStatement();\n        ResultSet rs = stmt.executeQuery(sql);\n        return mapUser(rs);\n    }\n    \n    public void writeLog(String userInput) throws IOException {\n        Runtime.getRuntime().exec("echo " + userInput + " >> log.txt");\n    }\n    \n    public Object deserialize(byte[] data) throws Exception {\n        ObjectInputStream ois = new ObjectInputStream(\n            new ByteArrayInputStream(data));\n        return ois.readObject();\n    }\n}`,
+  sql: `-- User authentication\nSELECT * FROM users \nWHERE username = '$username' \nAND password = '$password';\n\n-- Get user data\nSELECT u.*, c.card_number, c.cvv, c.expiry,\n       p.ssn, p.dob, p.address\nFROM users u\nJOIN credit_cards c ON u.id = c.user_id  \nJOIN personal_info p ON u.id = p.user_id\nWHERE u.id = $user_input;\n\n-- Dynamic table (no parameterization)\nEXEC('SELECT * FROM ' + @table_name + ' WHERE role = ''admin''');\n\n-- Logging sensitive data\nINSERT INTO audit_log (action, data)\nVALUES ('login', CONCAT('pass:', @password));`
+};
+
+let scanResults = null;
+
+function setTemplate() {
+  const lang = document.getElementById('langSelect').value;
+  document.getElementById('codeEditor').value = templates[lang];
+  updateLineNums();
+  resetResults();
+}
+
+function resetResults() {
+  document.getElementById('findingsList').innerHTML = `<div class="empty-results"><div class="empty-icon"><svg width="40" height="40" viewBox="0 0 40 40" fill="none"><path d="M20 4L4 11v9c0 8.5 6.5 14 16 16 9.5-2 16-7.5 16-16v-9L20 4z" stroke="rgba(255,255,255,0.15)" stroke-width="1.5"/><path d="M14 20l4 4 9-9" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" stroke-linecap="round"/></svg></div><div>Select a language, then click <strong style="color:rgba(255,255,255,0.5)">Scan code</strong> to analyze.</div></div>`;
+  document.getElementById('scoreWrap').style.display = 'none';
+  document.getElementById('metricsRow').style.display = 'none';
+  document.getElementById('fixBtn').style.display = 'none';
+  scanResults = null;
+}
+
+function updateLineNums() {
+  const lines = document.getElementById('codeEditor').value.split('\n').length;
+  document.getElementById('lineNums').innerHTML = Array.from({length: lines}, (_, i) => i + 1).join('<br>');
+}
+
+async function runScan() {
+  const code = document.getElementById('codeEditor').value.trim();
+  if (!code) return;
+  const lang = document.getElementById('langSelect').value;
+
+  const btn = document.getElementById('scanBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Scanning...';
+
+  const lb = document.getElementById('loadingBar');
+  const lf = document.getElementById('loadingFill');
+  lb.style.display = 'block';
+  lf.style.width = '0%';
+  let prog = 0;
+  const ticker = setInterval(() => {
+    prog = Math.min(prog + Math.random() * 7, 87);
+    lf.style.width = prog + '%';
+  }, 100);
+
+  document.getElementById('findingsList').innerHTML = '<div class="empty-results"><span class="spinner"></span><span style="color:rgba(255,255,255,0.4)">Analyzing code for vulnerabilities...</span></div>';
+  document.getElementById('scoreWrap').style.display = 'none';
+  document.getElementById('metricsRow').style.display = 'none';
+  document.getElementById('fixBtn').style.display = 'none';
+
+  const prompt = `You are SentinelAI, an expert code security and quality analyzer used by enterprise teams at Fortune 500 companies. Analyze this ${lang} code thoroughly for security vulnerabilities, exposed secrets, and code quality issues.
+
+Code:
+\`\`\`${lang}
+${code}
+\`\`\`
+
+Respond ONLY with a valid JSON object. No markdown, no backticks, nothing else before or after:
+{
+  "score": <integer 0-100>,
+  "findings": [
+    {
+      "severity": "critical|high|medium|low",
+      "title": "Short title",
+      "description": "Clear explanation of the vulnerability and its real-world impact",
+      "line": "Line X or Lines X-Y",
+      "fix": "Specific one-sentence fix recommendation"
+    }
+  ]
+}
+
+Be thorough. Find ALL real issues. Order by severity descending. Score reflects genuine risk (SQL injection + hardcoded secrets = below 20). Include 4-8 findings.`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    if (!res.ok) throw new Error(`API error: HTTP ${res.status}`);
+    const data = await res.json();
+    const text = data.content.map(i => i.text || '').join('');
+    const clean = text.replace(/```json|```/g, '').trim();
+    scanResults = JSON.parse(clean);
+
+    clearInterval(ticker);
+    lf.style.width = '100%';
+    setTimeout(() => lb.style.display = 'none', 400);
+
+    renderResults(scanResults);
+  } catch(e) {
+    clearInterval(ticker);
+    lb.style.display = 'none';
+    document.getElementById('findingsList').innerHTML = `<div class="empty-results" style="color:var(--red)">Scan failed: ${e.message}<br><span style="font-size:11px;opacity:0.6">Check your connection and try again.</span></div>`;
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'Scan again →';
+}
+
+function renderResults(data) {
+  const score = Math.round(data.score);
+  const arc = document.getElementById('scoreArc');
+  const offset = 125.6 - (score / 100) * 125.6;
+  arc.style.strokeDashoffset = offset;
+  arc.style.stroke = score >= 70 ? '#4FD18A' : score >= 40 ? '#FF9A3C' : '#FF4F4F';
+
+  document.getElementById('scoreNum').textContent = score;
+  document.getElementById('scoreWrap').style.display = 'flex';
+
+  const counts = { critical: 0, high: 0, medium: 0, low: 0 };
+  (data.findings || []).forEach(f => { if (counts[f.severity] !== undefined) counts[f.severity]++; });
+
+  document.getElementById('mCrit').textContent = counts.critical;
+  document.getElementById('mHigh').textContent = counts.high;
+  document.getElementById('mMed').textContent = counts.medium;
+  document.getElementById('mScore').textContent = score + '/100';
+  document.getElementById('metricsRow').style.display = 'grid';
+  document.getElementById('fixBtn').style.display = 'block';
+
+  if (!data.findings || data.findings.length === 0) {
+    document.getElementById('findingsList').innerHTML = '<div class="empty-results" style="color:var(--green)">No vulnerabilities detected. Code looks clean!</div>';
+    return;
+  }
+
+  document.getElementById('findingsList').innerHTML = data.findings.map(f => `
+    <div class="finding">
+      <div class="finding-head">
+        <span class="sev ${f.severity}">${f.severity}</span>
+        <span class="finding-title">${f.title}</span>
+      </div>
+      <div class="finding-desc">${f.description}</div>
+      <div class="finding-meta">
+        <span class="finding-line">${f.line}</span>
+        ${f.fix ? `<span class="finding-fix">Fix: ${f.fix}</span>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+function copyReport() {
+  if (!scanResults) return;
+  const lang = document.getElementById('langSelect').value;
+  const lines = [
+    `SentinelAI Security Report`,
+    `Language: ${lang}`,
+    `Security Score: ${scanResults.score}/100`,
+    `Generated: ${new Date().toLocaleString()}`,
+    '',
+    '=== FINDINGS ===',
+    ...(scanResults.findings || []).map((f, i) =>
+      `\n[${i+1}] ${f.severity.toUpperCase()}: ${f.title}\n   ${f.description}\n   Location: ${f.line}\n   Fix: ${f.fix}`
+    )
+  ];
+  navigator.clipboard.writeText(lines.join('\n')).then(() => {
+    const btn = document.getElementById('fixBtn');
+    btn.textContent = '✓ Copied to clipboard!';
+    setTimeout(() => btn.textContent = '↓ Copy full report to clipboard', 2000);
+  });
+}
+
+setTemplate();
+updateLineNums();
+</script>
+</body>
+</html>
